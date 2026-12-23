@@ -200,3 +200,9 @@ macOS で `Connection refused ... http://localhost:8080/auth/google` が出る�
 - 保存済み記録は履歴画面や Map タブから削除できます。
 - 難易度スコアは `scoreVersion` 付きで保存しており、将来の再計算に備えています。
 - MVP では直線距離を自動計算し、実際に近い移動距離は任意入力で補完できます。
+
+## ライセンス
+
+© 2026 torifo. All rights reserved.
+
+無断での利用・改変・再配布はできません。
