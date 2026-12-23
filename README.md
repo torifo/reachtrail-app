@@ -10,14 +10,14 @@
 ReachTrail は、基準地点から外食先までの距離と難易度を記録する Flutter MVP です。
 Web は MVP として問題なく利用できる状態です。
 macOS はダウンロードして使える状態です。
-Android はテスターを募っており、公開準備中です。
+Android は Google Play で公開しています（ストアでの名前は「リチレイ」）。
 
 現在の公開先:
 
-- Web: `https://app.reachtrail.riumu.net`
-- API: `https://api.reachtrail.riumu.net`
-- macOS 配布: `https://download.reachtrail.riumu.net`
-- Android: テスターを募集中
+- Web: https://app.reachtrail.riumu.net
+- API: https://api.reachtrail.riumu.net
+- macOS 配布: https://download.reachtrail.riumu.net
+- Android: [Google Play](https://play.google.com/store/apps/details?id=net.riumu.reachtrail)
 
 ## MVPでできること
 
