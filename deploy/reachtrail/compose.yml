@@ -1,5 +1,12 @@
+# Without a cap, the access log of a public container can fill the VPS disk.
+x-logging: &logging
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   reachtrail-app:
+    logging: *logging
     image: ${APP_IMAGE}
     container_name: reachtrail-app
     restart: unless-stopped
@@ -14,10 +21,14 @@ services:
       - proxy-net
 
   reachtrail-api:
+    logging: *logging
     image: ${API_IMAGE}
     container_name: reachtrail-api
     restart: unless-stopped
-    user: "0:0"
+    # Runs as the image's own user (1000:1000), so API_DATA_ROOT must belong to it.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     volumes:
       - ${API_DATA_ROOT}:/app/data
     expose:
@@ -36,6 +47,7 @@ services:
       - proxy-net
 
   reachtrail-download:
+    logging: *logging
     image: ${DOWNLOAD_IMAGE}
     container_name: reachtrail-download
     restart: unless-stopped
