@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
+import 'browser_google_sign_in.dart';
 import 'local_config_service.dart';
 import 'session_cache_service.dart';
 
@@ -66,6 +67,7 @@ class GoogleAuthService extends ChangeNotifier {
   final GoogleSignIn _signIn = GoogleSignIn.instance;
   final http.Client _httpClient;
   final bool _ownsHttpClient;
+  late final _browserSignIn = BrowserGoogleSignIn(_httpClient);
   StreamSubscription<GoogleSignInAuthenticationEvent>? _authSubscription;
   String _apiBaseUrl = '';
 
@@ -123,6 +125,10 @@ class GoogleAuthService extends ChangeNotifier {
 
   bool get isSignedIn => currentUser != null;
 
+  /// On macOS the plugin is never called; see [BrowserGoogleSignIn].
+  static bool get _usesBrowser =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+
   Future<void> initialize() async {
     isInitializing = true;
     errorMessage = null;
@@ -151,7 +157,10 @@ class GoogleAuthService extends ChangeNotifier {
       if (_isRestoredSession) {
         await _validateCachedSession();
       } else {
-        _usedLightweightAuthentication = true;
+        _usedLightweightAuthentication = !_usesBrowser;
+      }
+      if (_usesBrowser) {
+        return;
       }
 
       _authSubscription ??= _signIn.authenticationEvents.listen(
@@ -351,6 +360,9 @@ class GoogleAuthService extends ChangeNotifier {
   }
 
   Future<void> signIn() async {
+    if (_usesBrowser) {
+      return _signInWithBrowser();
+    }
     if (!_signIn.supportsAuthenticate()) {
       // Silently doing nothing looks like a dead button, so say why.
       errorMessage = 'この端末では Google ログインを利用できません。';
@@ -365,6 +377,32 @@ class GoogleAuthService extends ChangeNotifier {
       await _signIn.authenticate();
     } on GoogleSignInException catch (error) {
       errorMessage = _mapGoogleError(error);
+    } catch (error) {
+      errorMessage = 'Google ログインに失敗しました。通信状況を確認して再度お試しください。';
+    } finally {
+      isSigningIn = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _signInWithBrowser() async {
+    isSigningIn = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      final config = await _configService.load();
+      final identity = await _browserSignIn.authenticate(
+        config.googleMacosClientId,
+      );
+      if (identity != null) {
+        await exchangeIdTokenForSession(
+          idToken: identity.idToken,
+          accountId: identity.id,
+          accountEmail: identity.email,
+          displayName: identity.displayName,
+          photoUrl: identity.photoUrl,
+        );
+      }
     } catch (error) {
       errorMessage = 'Google ログインに失敗しました。通信状況を確認して再度お試しください。';
     } finally {
@@ -392,6 +430,11 @@ class GoogleAuthService extends ChangeNotifier {
     searchUnavailableReason = null;
     notifyListeners();
     await _clearCachedSession();
+    if (_usesBrowser) {
+      // Nothing of Google's is kept here, and the next sign-in always shows
+      // the account chooser.
+      return;
+    }
     try {
       if (forgetAccount) {
         // disconnect() signs out too, so this is not an extra signOut() call.

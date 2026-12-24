@@ -174,6 +174,8 @@ macOS で `Connection refused ... http://localhost:8080/auth/google` が出る�
 - Android は上記の Web client ID を `serverClientId` として利用します。
 - macOS client ID:
   `823224608668-9blagvtvvuoa728q195ma5jlpeq1308a.apps.googleusercontent.com`
+- macOS は `google_sign_in` を使わず、ブラウザーで Google の画面を開きます。
+  プラグインが要る許可は、配った先の Mac で効かないためです（[docs/macos_distribution.md](docs/macos_distribution.md)）。
 
 `google-services.json` は不要です。
 
