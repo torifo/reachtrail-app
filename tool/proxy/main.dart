@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 const _port = 3000;
@@ -18,7 +19,10 @@ void main() async {
 
 Future<void> _handle(HttpRequest req, String apiKey) async {
   req.response.headers.add('Access-Control-Allow-Origin', '*');
-  req.response.headers.add('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  req.response.headers.add(
+    'Access-Control-Allow-Methods',
+    'GET, POST, OPTIONS',
+  );
 
   if (req.method == 'OPTIONS') {
     req.response.statusCode = 200;
@@ -26,8 +30,11 @@ Future<void> _handle(HttpRequest req, String apiKey) async {
     return;
   }
 
-  final params = Map<String, String>.from(req.uri.queryParameters)
-    ..['appid'] = apiKey;
+  final params = {
+    ...req.uri.queryParameters,
+    ...Uri.splitQueryString(await utf8.decodeStream(req)),
+    'appid': apiKey,
+  };
 
   final yahooUri = Uri.https(
     'map.yahooapis.jp',

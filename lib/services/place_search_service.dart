@@ -358,30 +358,34 @@ class YahooLocalSearchService implements PlaceSearchService {
       nearbyOnly: nearbyOnly,
     );
 
-    final Uri uri;
-    final headers = <String, String>{};
+    final Future<http.Response> request;
     if (proxyBaseUrl.isNotEmpty) {
-      uri = Uri.parse(proxyBaseUrl).replace(queryParameters: params);
       // The proxy requires an authenticated caller; the server answers 401 when
       // the token is missing or expired, which is surfaced below.
       final sessionToken = sessionTokenProvider?.call() ?? '';
-      if (sessionToken.isNotEmpty) {
-        headers['Authorization'] = 'Bearer $sessionToken';
-      }
+      // Posted rather than put in the URL: web servers log URLs, and these
+      // conditions hold the user's search words and base location.
+      request = _client.post(
+        Uri.parse(proxyBaseUrl),
+        headers: {
+          if (sessionToken.isNotEmpty) 'Authorization': 'Bearer $sessionToken',
+        },
+        body: params,
+      );
     } else {
       if (!kDebugMode || _apiKey.isEmpty) {
         throw const PlaceSearchConfigurationException(
           '店舗検索プロキシが設定されていないため検索できません。',
         );
       }
-      uri = Uri.https('map.yahooapis.jp', '/search/local/V1/localSearch', {
-        'appid': _apiKey,
-        ...params,
-      });
+      request = _client.get(
+        Uri.https('map.yahooapis.jp', '/search/local/V1/localSearch', {
+          'appid': _apiKey,
+          ...params,
+        }),
+      );
     }
-    final response = await _client
-        .get(uri, headers: headers)
-        .timeout(const Duration(seconds: 20));
+    final response = await request.timeout(const Duration(seconds: 20));
     if (response.statusCode == 401) {
       throw const SessionExpiredException();
     }

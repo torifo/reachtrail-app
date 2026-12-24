@@ -301,11 +301,11 @@ void main() {
         lat: 35.6895,
         lng: 139.6917,
       );
-      final requestedUris = <Uri>[];
+      final requests = <http.Request>[];
       final client = MockClient((request) async {
-        requestedUris.add(request.url);
+        requests.add(request);
 
-        final isNearbySearch = request.url.queryParameters.containsKey('dist');
+        final isNearbySearch = request.bodyFields.containsKey('dist');
         final body = isNearbySearch
             ? '{"Feature":[]}'
             : '''
@@ -337,9 +337,13 @@ void main() {
         client: client,
       ).search(query: 'マロリーポークステーキ', baseLocation: base, nearbyOnly: true);
 
-      expect(requestedUris, hasLength(2));
-      expect(requestedUris.first.queryParameters['dist'], isNotNull);
-      expect(requestedUris.last.queryParameters['dist'], isNull);
+      expect(requests, hasLength(2));
+      expect(requests.first.bodyFields['dist'], isNotNull);
+      expect(requests.last.bodyFields['dist'], isNull);
+      // What the user looks for, and where, must not end up in a URL.
+      expect(requests.first.method, 'POST');
+      expect(requests.first.url.hasQuery, isFalse);
+      expect(requests.first.bodyFields['lat'], '35.6895');
       expect(results, hasLength(1));
       expect(results.first.name, 'マロリーポークステーキ 新宿店');
     },
