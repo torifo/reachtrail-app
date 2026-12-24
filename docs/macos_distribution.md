@@ -1,29 +1,29 @@
 # macOS 配布手順
 
-ReachTrail の `macOS` 版は、VPS でビルドせず、ローカル Mac 上で署名付きビルドと配布物作成を行います。
+ReachTrail の `macOS` 版は、VPS でビルドせず、ローカル Mac 上でビルドと配布物作成を行います。
+Apple の開発者アカウントは要りません。
 
-一般公開で Chrome や Finder から警告なく開かせるには、`Personal Team` 署名だけでは不足です。
-`Developer ID Application` 署名と notarization が必要です。
+## 署名について
 
-## 前提
+- 署名は ad-hoc（`CODE_SIGN_IDENTITY = "-"`）です。どの Mac でも動きます。
+- 開発用の署名（Apple Development）では配りません。無料のチームの許可証は 1 台・7 日しか効かず、
+  2026年5月の版は、それで起動した瞬間に止められていました。署名に Apple ID のメールアドレスも入ります。
+- 許可証の要る許可（`keychain-access-groups` など）を entitlements に足すと、同じことが起きます。
+  Google ログインを `google_sign_in` ではなくブラウザーで行うのは、そのためです
+  （`lib/services/browser_google_sign_in.dart` と `macos/Runner/MainFlutterWindow.swift`）。
+- 公証は受けていないので、ダウンロードした人は最初の 1 回だけ、配布ページの手順で開きます。
+  警告なしで開かせるには、有料の Apple Developer Program の `Developer ID Application` 署名と公証が要ります。
+- ad-hoc の署名は版ごとに変わるので、版を入れ替えた最初の起動で、macOS が
+  「ほかのアプリのデータへのアクセス」を確認します（前の版の保存場所を開くため）。
 
-- Xcode で `macos/Runner.xcworkspace` を開けること
-- `Runner > Signing & Capabilities` で Team が設定されていること
-- Google ログイン用の entitlements が有効なため、未署名ビルドでは配布用 bundle を作れない
-
-## 1. 署名付き release build
+## 1. リリースビルド
 
 ```bash
 flutter build macos --release \
   --dart-define=PLACE_SEARCH_PROVIDER=yahoo \
   --dart-define=YAHOO_PROXY_BASE_URL=https://api.reachtrail.riumu.net/yahoo/localSearch \
-  --dart-define=API_BASE_URL=https://api.reachtrail.riumu.net \
-  --dart-define=GOOGLE_WEB_CLIENT_ID=823224608668-trbi6qgpsmsn2o8qika1bbf8o30ihqpd.apps.googleusercontent.com \
-  --dart-define=GOOGLE_MACOS_CLIENT_ID=823224608668-9blagvtvvuoa728q195ma5jlpeq1308a.apps.googleusercontent.com
+  --dart-define=API_BASE_URL=https://api.reachtrail.riumu.net
 ```
-
-この段階で理想なのは `Developer ID Application` 署名です。
-`Personal Team` 署名でもローカル実行はできますが、ダウンロード配布では Gatekeeper 警告が強く残ります。
 
 ## 2. 配布用 zip を作成
 
@@ -34,19 +34,17 @@ flutter build macos --release \
 生成物:
 
 - `build/macos-dist/reachtrail-macos.zip`
-- `build/macos-dist/index.html`
+- `build/macos-dist/index.html`（元は `deploy/reachtrail/download-index.html`。版の番号と日付を直しておく）
 
-## 3. notarization
+## 3. 配る前の確認
 
-事前に App Store Connect の API key か Apple ID ベースの notary 認証情報を
-`xcrun notarytool store-credentials` で Keychain に保存しておきます。
+zip を別のフォルダーに開いて、次を確かめます。
 
 ```bash
-./deploy/reachtrail/notarize-macos.sh
+codesign -dv ReachTrail.app                  # Signature=adhoc、TeamIdentifier=not set
+codesign -d --entitlements - ReachTrail.app  # keychain-access-groups と get-task-allow が無い
+open ReachTrail.app                          # 起動して、サインインの画面が出る
 ```
-
-`Developer ID Application` 署名と notarization が通っていない zip は、
-Chrome や Finder 経由の一般配布で「開けない」状態になりやすいです。
 
 ## 4. VPS の download 配下へ同期
 
@@ -67,6 +65,7 @@ Chrome や Finder 経由の一般配布で「開けない」状態になりや�
 
 ## 補足
 
+- `Developer ID Application` 署名を使うようになったら、`xcrun notarytool store-credentials` で認証情報を
+  Keychain に保存し、`./deploy/reachtrail/notarize-macos.sh` で公証を受けます。
 - `.dmg` 化は将来対応でよく、MVP では `zip` 配布で十分
-- ただし `zip` でも一般公開配布には notarization が必要
 - VPS では `macOS` ビルドを行わない

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ReachTrail Downloads</title>
+    <title>ReachTrail の Mac 版</title>
     <style>
       body {
         margin: 0;
@@ -68,6 +68,7 @@
         border-radius: 4px;
         padding: 1px 6px;
         font-size: 13px;
+        overflow-wrap: anywhere;
       }
       .download-warning {
         margin-top: 20px;
@@ -85,39 +86,28 @@
   <body>
     <main>
       <div class="card">
-        <h1>ReachTrail Downloads</h1>
+        <h1>ReachTrail の Mac 版</h1>
         <p>
-          macOS 版の配布ファイルです。ダウンロード後に zip を展開してアプリを起動してください。
+          外食先までの距離と階数を記録するアプリです。Google アカウントでサインインして使います。記録は、この Mac の中に保存されます。
         </p>
-
+        <a class="button" href="/reachtrail-macos.zip">Mac 版をダウンロード</a>
+        <div class="meta">版 11（2026年12月25日）・macOS 12 以降・約 25MB</div>
         <div class="notice">
-          <h2>⚠️ 初回起動に2ステップ必要です</h2>
-          <p>現在このアプリは Apple の公証（Notarization）未対応のため、初回のみ以下の手順が必要です。残念ながらこの2ステップは省略できません。</p>
+          <h2>はじめて開くとき</h2>
+          <p>Apple の検査（公証）を受けていないアプリなので、そのままでは macOS に止められます。最初の 1 回だけ、次の手順で開いてください。</p>
           <ol>
-            <li>zip を展開する（ダウンロードフォルダに <code>ReachTrail</code> が現れる）</li>
-            <li>ターミナルを開き、以下を実行する：<br><code>xattr -cr ~/Downloads/ReachTrail.app</code></li>
-            <li>Finder で <code>ReachTrail</code> を右クリック（または Control + クリック）→「開く」を選択する</li>
-            <li>確認ダイアログで「開く」をクリックする</li>
+            <li>ダウンロードした zip を開くと、<code>ReachTrail</code> が出てきます。</li>
+            <li><code>ReachTrail</code> をダブルクリックし、出てきた警告を閉じます。</li>
+            <li>「システム設定」→「プライバシーとセキュリティ」の下のほうにある「このまま開く」を押します。</li>
           </ol>
-          <p>手順3で「開く」が表示されない場合は、一度ダブルクリックしてエラーを閉じてから「システム設定」→「プライバシーとセキュリティ」を開き、「このまま開く」をクリックしてください。</p>
-          <p><strong>なぜ省略できないか：</strong> macOS はブラウザでダウンロードしたファイルに隔離フラグを自動付与します（手順2で除去）。さらに macOS Sequoia は Apple が発行する Developer ID 署名と公証のないアプリをダブルクリックでは完全にブロックします（手順3で回避）。一括解除コマンドも macOS Sequoia で廃止されたため、この2手順が現時点での最短です。</p>
-          <p>この手順は初回のみ必要です。2回目以降は普通に起動できます。</p>
+          <p>「このまま開く」が出ないときは、ターミナルで次の 1 行を実行してから、もう一度ダブルクリックしてください。</p>
+          <p><code>xattr -cr ~/Downloads/ReachTrail.app</code></p>
         </div>
-
         <div class="download-warning">
-          <h2>ブラウザのダウンロード警告について</h2>
-          <p>
-            Chrome などのブラウザで「不審なダウンロードをブロックしました」と表示される場合があります。
-            現在の配布ファイルは Apple の Developer ID 署名と公証に未対応のため、ブラウザ側の安全判定で警告されることがあります。
-          </p>
-          <p>
-            警告が出た場合は、ブラウザのダウンロード一覧から内容を確認し、信頼できる場合のみ保存してください。
-            一般配布向けには、今後 Developer ID 署名と公証に対応する予定です。
-          </p>
+          <h2>ブラウザーに「不審なダウンロード」と出たとき</h2>
+          <p>これも、検査を受けていないためです。ブラウザーのダウンロードの一覧で「保存」を選ぶと、続けられます。</p>
         </div>
-
-        <a class="button" href="/reachtrail-macos.zip">Download macOS ZIP</a>
-        <div class="meta">File: reachtrail-macos.zip</div>
+        <p>2026年5月の版は、Mac で開けない不具合がありました。お持ちの場合は、この版に入れ替えてください。</p>
       </div>
     </main>
   </body>
