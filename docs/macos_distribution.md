@@ -16,19 +16,10 @@ Apple の開発者アカウントは要りません。
 - ad-hoc の署名は版ごとに変わるので、版を入れ替えた最初の起動で、macOS が
   「ほかのアプリのデータへのアクセス」を確認します（前の版の保存場所を開くため）。
 
-## 1. リリースビルド
+## 1. ビルドして zip を作る
 
 ```bash
-flutter build macos --release \
-  --dart-define=PLACE_SEARCH_PROVIDER=yahoo \
-  --dart-define=YAHOO_PROXY_BASE_URL=https://api.reachtrail.riumu.net/yahoo/localSearch \
-  --dart-define=API_BASE_URL=https://api.reachtrail.riumu.net
-```
-
-## 2. 配布用 zip を作成
-
-```bash
-./deploy/reachtrail/package-macos.sh
+./deploy/reachtrail/build-macos.sh
 ```
 
 生成物:
@@ -36,7 +27,11 @@ flutter build macos --release \
 - `build/macos-dist/reachtrail-macos.zip`
 - `build/macos-dist/index.html`（元は `deploy/reachtrail/download-index.html`。版の番号と日付を直しておく）
 
-## 3. 配る前の確認
+Flutter は、ビルドしたフォルダーの場所をアプリの中に書き込みます。ホームの下でビルドすると、
+配ったアプリに利用者名が残るので、台本は `/private/tmp/reachtrail-build` に写してからビルドします
+（`deploy/reachtrail/neutral-dir.sh`。Android の `build-android.sh` も同じ）。
+
+## 2. 配る前の確認
 
 zip を別のフォルダーに開いて、次を確かめます。
 
@@ -44,9 +39,10 @@ zip を別のフォルダーに開いて、次を確かめます。
 codesign -dv ReachTrail.app                  # Signature=adhoc、TeamIdentifier=not set
 codesign -d --entitlements - ReachTrail.app  # keychain-access-groups と get-task-allow が無い
 open ReachTrail.app                          # 起動して、サインインの画面が出る
+grep -rla "$(whoami)" ReachTrail.app         # 何も出ない
 ```
 
-## 4. VPS の download 配下へ同期
+## 3. VPS の download 配下へ同期
 
 ```bash
 ./deploy/reachtrail/sync-download-to-vps.sh
@@ -57,7 +53,7 @@ open ReachTrail.app                          # 起動して、サインインの
 - `download.reachtrail.riumu.net`
 - VPS 上の配置先は `/home/ubuntu/app/reachtrail/download/`
 
-## 5. 公開確認
+## 4. 公開確認
 
 - `https://download.reachtrail.riumu.net/reachtrail-macos.zip`
 - アプリ起動後に Google ログインできること
