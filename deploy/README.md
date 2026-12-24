@@ -45,7 +45,7 @@ ReachTrail の VPS 公開用メモです。
 - `/home/ubuntu/app/reachtrail/deploy`
   Compose と `.env`
 - `/home/ubuntu/app/reachtrail/api-data`
-  API のユーザー保存ファイル
+  API のユーザー保存ファイル。コンテナは 1000:1000 で動くので、`sudo chown -R 1000:1000` しておく
 
 ## 公開方式
 
@@ -71,4 +71,4 @@ ReachTrail の VPS 公開用メモです。
 ## macOS 配布
 
 `macOS` はローカル Mac で署名付き release build を作り、zip 化して `download.reachtrail.riumu.net` へ配置します。
-詳細は [docs/macos_distribution.md](/Users/akito-shoji/dev/app/reachtrail/docs/macos_distribution.md) を参照してください。
+詳細は [docs/macos_distribution.md](../docs/macos_distribution.md) を参照してください。

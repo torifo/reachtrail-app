@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,6 +18,7 @@ class ReachTrailApiConfig {
     required this.allowedOrigins,
     required this.yahooApiKey,
     this.yahooDailyQuota = 45000,
+    this.yahooUserDailyQuota = 1000,
   });
 
   factory ReachTrailApiConfig.fromEnvironment() {
@@ -38,7 +40,9 @@ class ReachTrailApiConfig {
     return ReachTrailApiConfig(
       port: int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080,
       googleClientIds: clientIds,
-      sessionSecret: Platform.environment['SESSION_SECRET'] ?? 'change-me',
+      sessionSecret: requireSessionSecret(
+        Platform.environment['SESSION_SECRET'],
+      ),
       userStorePath:
           Platform.environment['USER_STORE_PATH'] ??
           './data/reachtrail-users.json',
@@ -61,6 +65,21 @@ class ReachTrailApiConfig {
 
   /// Upstream calls allowed per calendar day (JST) across all users.
   final int yahooDailyQuota;
+
+  /// Upstream calls one account may make in 24 hours, so that a single user
+  /// cannot spend [yahooDailyQuota] for everyone.
+  final int yahooUserDailyQuota;
+}
+
+/// Returns [value], or throws when it is missing or guessable: anyone who knows
+/// the secret can sign a session token for any account.
+String requireSessionSecret(String? value) {
+  if (value == null || value.length < 32) {
+    throw StateError(
+      'SESSION_SECRET must be a random value of at least 32 characters.',
+    );
+  }
+  return value;
 }
 
 class ReachTrailUser {
@@ -128,6 +147,15 @@ class ReachTrailUserStore {
   ReachTrailUserStore(this.path);
 
   final String path;
+  Future<void> _lastWrite = Future.value();
+
+  /// Runs one read-modify-write at a time; overlapping ones would overwrite
+  /// each other's accounts.
+  Future<T> _exclusive<T>(Future<T> Function() action) {
+    final result = _lastWrite.then((_) => action());
+    _lastWrite = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 
   Future<List<ReachTrailUser>> loadAll() async {
     final file = File(path);
@@ -149,7 +177,7 @@ class ReachTrailUserStore {
     required String email,
     String? displayName,
     String? avatarUrl,
-  }) async {
+  }) => _exclusive(() async {
     final users = await loadAll();
     final now = DateTime.now().toUtc();
     final index = users.indexWhere((user) => user.googleSub == googleSub);
@@ -178,7 +206,7 @@ class ReachTrailUserStore {
 
     await _writeAll(users);
     return updated;
-  }
+  });
 
   /// Returns the user with [id], or null when no such user exists.
   Future<ReachTrailUser?> findById(String id) async {
@@ -192,7 +220,7 @@ class ReachTrailUserStore {
   }
 
   /// Removes the user with [id]. Returns true when a user was actually deleted.
-  Future<bool> deleteById(String id) async {
+  Future<bool> deleteById(String id) => _exclusive(() async {
     final users = await loadAll();
     final remaining = users.where((user) => user.id != id).toList();
     if (remaining.length == users.length) {
@@ -200,16 +228,20 @@ class ReachTrailUserStore {
     }
     await _writeAll(remaining);
     return true;
-  }
+  });
 
   Future<void> _writeAll(List<ReachTrailUser> users) async {
     final file = File(path);
     await file.parent.create(recursive: true);
-    await file.writeAsString(
+    // Renaming swaps the file in one step, so a reader never sees half of it.
+    final next = File('$path.tmp');
+    await next.writeAsString(
       const JsonEncoder.withIndent(
         '  ',
       ).convert(users.map((user) => user.toJson()).toList()),
+      flush: true,
     );
+    await next.rename(path);
   }
 
   String _makeUserId(String googleSub) {
@@ -239,7 +271,12 @@ class GoogleTokenVerifier {
       throw const AuthException('Google signing keys are unavailable.');
     }
 
-    final jwt = JsonWebToken.unverified(idToken);
+    final JsonWebToken jwt;
+    try {
+      jwt = JsonWebToken.unverified(idToken);
+    } catch (_) {
+      throw const AuthException('Google ID token is malformed.');
+    }
     final verified = await jwt.verify(keyStore, allowedArguments: ['RS256']);
     if (!verified) {
       throw const AuthException(
@@ -389,10 +426,9 @@ class SessionTokenVerifier {
   }
 }
 
-/// Fixed-window, in-memory request limiter keyed by user id.
+/// Fixed-window, in-memory request limiter keyed by user id or address.
 ///
-/// The proxy is the only endpoint behind it, so per-process counting is enough
-/// to stop a single credential from being used to hammer the upstream API.
+/// The API runs as one process, so per-process counting is enough.
 class RateLimiter {
   RateLimiter({
     this.maxRequests = 60,
@@ -479,7 +515,12 @@ Handler buildHandler(ReachTrailApiConfig config) {
   );
   final sessionIssuer = SessionTokenIssuer(config.sessionSecret);
   final sessionVerifier = SessionTokenVerifier(config.sessionSecret);
+  final signInLimiter = RateLimiter(maxRequests: 20);
   final rateLimiter = RateLimiter();
+  final userDailyLimiter = RateLimiter(
+    maxRequests: config.yahooUserDailyQuota,
+    window: const Duration(days: 1),
+  );
   final dailyQuota = DailyQuota(limit: config.yahooDailyQuota);
 
   /// Resolves the caller's user id from the bearer token, or null when the
@@ -510,7 +551,7 @@ Handler buildHandler(ReachTrailApiConfig config) {
       // 204 whether or not a row existed: the account is gone either way.
       return Response(204);
     } catch (error) {
-      stderr.writeln(error);
+      _logFailure(request, error);
       return _jsonResponse(500, {'error': 'Internal server error.'});
     }
   }
@@ -536,7 +577,7 @@ Handler buildHandler(ReachTrailApiConfig config) {
         'photoUrl': user.avatarUrl,
       });
     } catch (error) {
-      stderr.writeln(error);
+      _logFailure(request, error);
       return _jsonResponse(500, {'error': 'Internal server error.'});
     }
   }
@@ -553,10 +594,20 @@ Handler buildHandler(ReachTrailApiConfig config) {
   });
 
   router.post('/auth/google', (Request request) async {
+    if (!signInLimiter.allow(_clientAddress(request))) {
+      return _jsonResponse(429, {
+        'error': 'Too many sign-in attempts. Please retry in a minute.',
+      });
+    }
     try {
-      final body = await request.readAsString();
-      final payload = jsonDecode(body) as Map<String, dynamic>;
-      final idToken = '${payload['idToken'] ?? ''}'.trim();
+      final body = await _readBody(request);
+      if (body == null) {
+        return _jsonResponse(413, {'error': 'Request body is too large.'});
+      }
+      final payload = jsonDecode(body);
+      final idToken = payload is Map
+          ? '${payload['idToken'] ?? ''}'.trim()
+          : '';
       if (idToken.isEmpty) {
         return _jsonResponse(400, {'error': 'idToken is required.'});
       }
@@ -587,49 +638,77 @@ Handler buildHandler(ReachTrailApiConfig config) {
     } on FormatException {
       return _jsonResponse(400, {'error': 'Request body must be valid JSON.'});
     } catch (error) {
-      stderr.writeln(error);
+      _logFailure(request, error);
       return _jsonResponse(500, {'error': 'Internal server error.'});
     }
   });
 
-  router.get('/yahoo/localSearch', (Request request) async {
-    // The proxy spends our upstream quota, so it must never be open: require a
-    // valid session and cap how fast any one account can use it.
-    final userId = await authenticate(request);
-    if (userId == null) {
-      return _jsonResponse(401, {
-        'error': 'A valid session token is required.',
-      });
-    }
-    if (!rateLimiter.allow(userId)) {
-      return _jsonResponse(429, {
-        'error': 'Too many search requests. Please retry in a minute.',
-        'reason': 'user_rate_limit',
-      });
-    }
-    if (!dailyQuota.allow()) {
-      return _jsonResponse(429, {
-        'error': 'The daily search quota is exhausted. Please retry tomorrow.',
-        'reason': 'daily_quota',
-      });
-    }
+  Future<Response> localSearch(Request request) async {
+    try {
+      // The proxy spends our upstream quota, so it must never be open: require
+      // a valid session and cap how fast any one account can use it.
+      final userId = await authenticate(request);
+      if (userId == null || await userStore.findById(userId) == null) {
+        return _jsonResponse(401, {
+          'error': 'A valid session token is required.',
+        });
+      }
+      if (!rateLimiter.allow(userId)) {
+        return _jsonResponse(429, {
+          'error': 'Too many search requests. Please retry in a minute.',
+          'reason': 'user_rate_limit',
+        });
+      }
+      if (!userDailyLimiter.allow(userId)) {
+        return _jsonResponse(429, {
+          'error': 'Your search quota is exhausted. Please retry tomorrow.',
+          'reason': 'user_daily_quota',
+        });
+      }
+      if (!dailyQuota.allow()) {
+        return _jsonResponse(429, {
+          'error':
+              'The daily search quota is exhausted. Please retry tomorrow.',
+          'reason': 'daily_quota',
+        });
+      }
 
-    if (config.yahooApiKey.isEmpty) {
-      return _jsonResponse(500, {'error': 'YAHOO_API_KEY is not configured.'});
-    }
+      if (config.yahooApiKey.isEmpty) {
+        return _jsonResponse(500, {
+          'error': 'YAHOO_API_KEY is not configured.',
+        });
+      }
 
-    final yahooUri = Uri.https(
-      'map.yahooapis.jp',
-      '/search/local/V1/localSearch',
-      {...request.url.queryParameters, 'appid': config.yahooApiKey},
-    );
-    final response = await http.get(yahooUri);
-    return Response(
-      response.statusCode,
-      body: response.body,
-      headers: {'content-type': 'application/json'},
-    );
-  });
+      final body = await _readBody(request);
+      if (body == null) {
+        return _jsonResponse(413, {'error': 'Request body is too large.'});
+      }
+      final yahooUri =
+          Uri.https('map.yahooapis.jp', '/search/local/V1/localSearch', {
+            ...request.url.queryParameters,
+            ...Uri.splitQueryString(body),
+            'appid': config.yahooApiKey,
+          });
+      final response = await http
+          .get(yahooUri)
+          .timeout(const Duration(seconds: 15));
+      return Response(
+        response.statusCode,
+        body: response.body,
+        headers: {'content-type': 'application/json'},
+      );
+    } catch (error) {
+      // Left uncaught, shelf would print the whole URL and the error, which
+      // hold the search conditions and the Yahoo! key.
+      _logFailure(request, error);
+      return _jsonResponse(502, {'error': 'Search is unavailable right now.'});
+    }
+  }
+
+  // The app posts the conditions so that they stay out of the reverse proxy's
+  // access log; versions up to 1.0.0+10 still send them in the query string.
+  router.post('/yahoo/localSearch', localSearch);
+  router.get('/yahoo/localSearch', localSearch);
 
   final pipeline = const Pipeline()
       .addMiddleware(_logPathOnly())
@@ -672,6 +751,32 @@ Middleware _cors(Set<String> allowedOrigins) {
   };
 }
 
+/// Reads the body, or returns null once it passes 16 KB. A Google ID token is
+/// under 2 KB, and verifying a huge one would hold up every other request.
+Future<String?> _readBody(Request request) async {
+  final bytes = <int>[];
+  await for (final chunk in request.read()) {
+    bytes.addAll(chunk);
+    if (bytes.length > 16 * 1024) {
+      return null;
+    }
+  }
+  return utf8.decode(bytes);
+}
+
+/// The caller's address as set by the reverse proxy, which overwrites whatever
+/// the client sent. `x-forwarded-for` starts with client-supplied values.
+String _clientAddress(Request request) =>
+    request.headers['x-real-ip'] ?? 'direct';
+
+/// Logs the kind of failure only: messages can carry the token, the search
+/// conditions or the Yahoo! key.
+void _logFailure(Request request, Object error) {
+  stderr.writeln(
+    '${request.method} /${request.url.path} failed: ${error.runtimeType}',
+  );
+}
+
 Response _jsonResponse(int statusCode, Map<String, dynamic> body) {
   return Response(
     statusCode,
@@ -685,6 +790,7 @@ Future<HttpServer> runServer(ReachTrailApiConfig config) {
     buildHandler(config),
     InternetAddress.anyIPv4,
     config.port,
+    poweredByHeader: null,
   );
 }
 
