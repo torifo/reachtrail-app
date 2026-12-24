@@ -3,3 +3,6 @@
 
 // The debug entitlement Xcode adds to local builds must not ship.
 CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO
+
+// Strips the symbol table, which lists source files by their full path.
+DEPLOYMENT_POSTPROCESSING = YES
