@@ -95,6 +95,8 @@ cp assets/config/.env.example assets/config/.env
 
 開発中に Yahoo API を直接叩きたい場合は、キーをコマンドラインから渡します。
 このパスはデバッグビルド（`kDebugMode`）でのみ有効です。
+プロキシの URL があるとプロキシが先に使われるので、macOS・Android では `.vars` の `YAHOO_PROXY_BASE_URL` を空にしてから起動します。
+`web` では `--dart-define=PLACE_SEARCH_PROVIDER=yahoo` も要ります。
 
 ```bash
 flutter run --dart-define=YAHOO_API_KEY=<your key>
@@ -119,18 +121,19 @@ flutter pub get
 flutter run
 ```
 
-Mock 検索を明示する場合:
+Mock 検索を明示する場合（`web`）:
 
 ```bash
-flutter run --dart-define=PLACE_SEARCH_PROVIDER=mock
+flutter run -d chrome --dart-define=PLACE_SEARCH_PROVIDER=mock
 ```
+
+macOS・Android では `.vars` が先に使われるので、`.vars` の `PLACE_SEARCH_PROVIDER` を `mock` に書き換えて起動します。
 
 Yahoo API を使う場合:
 
 ```bash
 flutter run \
   --dart-define=PLACE_SEARCH_PROVIDER=yahoo \
-  --dart-define=YAHOO_API_KEY=YOUR_API_KEY \
   --dart-define=YAHOO_PROXY_BASE_URL=https://api.reachtrail.riumu.net/yahoo/localSearch \
   --dart-define=API_BASE_URL=https://api.reachtrail.riumu.net \
   --dart-define=GOOGLE_WEB_CLIENT_ID=823224608668-trbi6qgpsmsn2o8qika1bbf8o30ihqpd.apps.googleusercontent.com \
@@ -162,7 +165,7 @@ flutter run -d macos \
 ```
 
 macOS で `Connection refused ... http://localhost:8080/auth/google` が出る場合は、`API_BASE_URL` が未設定です。
-`assets/config/.vars` または `--dart-define` で `https://api.reachtrail.riumu.net` を指定し、`flutter run` を終了してから再起動してください。
+`assets/config/.vars` で `https://api.reachtrail.riumu.net` を指定し、`flutter run` を終了してから再起動してください。
 
 ## Google ログイン
 
