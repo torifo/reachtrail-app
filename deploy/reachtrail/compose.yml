@@ -12,6 +12,7 @@ services:
     restart: unless-stopped
     volumes:
       - ${APP_ROOT}:/usr/share/nginx/html:ro
+      - ./gzip.conf:/etc/nginx/conf.d/gzip.conf:ro
     environment:
       - VIRTUAL_HOST=${APP_DOMAIN}
       - VIRTUAL_PORT=80

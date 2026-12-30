@@ -21,6 +21,8 @@ ReachTrail の VPS 公開用メモです。
 
 - `reachtrail/compose.yml`
   ReachTrail 公開用 Compose 雛形
+- `reachtrail/gzip.conf`
+  画面の配信を圧縮する nginx の設定。`compose.yml` と同じ場所に置く
 - `reachtrail/.env.example`
   ドメイン名やイメージ名の環境変数サンプル
 - `reachtrail/build-web.sh`
