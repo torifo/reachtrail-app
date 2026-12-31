@@ -25,6 +25,7 @@ ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ZIP_PATH"
 
 if [[ -f "$TEMPLATE_PATH" ]]; then
   cp "$TEMPLATE_PATH" "$INDEX_PATH"
+  cp "$ROOT_DIR/deploy/reachtrail/download-og.jpg" "$OUTPUT_DIR/og.jpg"
 fi
 
 echo "Created: $ZIP_PATH"
