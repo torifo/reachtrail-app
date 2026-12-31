@@ -36,7 +36,15 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>ReachTrail</title>
+  <title>ランチの店までの距離や階数の記録アプリ｜ReachTrail（リチレイ）</title>
+  <!-- Flutter は開いたあとに題名をアプリ名へ書き換える。検索結果とタブに出す題名を保つ -->
+  <script>
+    (function (title) {
+      new MutationObserver(function () {
+        if (document.title !== title) document.title = title;
+      }).observe(document.querySelector('title'), { childList: true });
+    })(document.title);
+  </script>
   <link rel="manifest" href="manifest.json">
   <style>
     html, body {
