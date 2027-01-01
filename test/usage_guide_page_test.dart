@@ -46,6 +46,6 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('プライバシーポリシーを開く'), findsOneWidget);
-    expect(privacyPolicyUrl, 'https://reachtrail.riumu.net/privacy.html');
+    expect(privacyPolicyUrl, 'https://app.reachtrail.riumu.net/privacy.html');
   });
 }

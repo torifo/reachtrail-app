@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Where the full policy lives; the in-app text only summarises it.
-const String privacyPolicyUrl = 'https://reachtrail.riumu.net/privacy.html';
+const String privacyPolicyUrl = 'https://app.reachtrail.riumu.net/privacy.html';
+
+/// What the app is and how to report a problem, readable before signing in.
+const String aboutUrl = 'https://app.reachtrail.riumu.net/about.html';
 
 /// A plain-language walkthrough of the app, reachable from the app bar.
 ///

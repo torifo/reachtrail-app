@@ -192,6 +192,12 @@ class _SignInCard extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             _GoogleSignInAction(authService: authService),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => unawaited(launchUrl(Uri.parse(aboutUrl))),
+              style: TextButton.styleFrom(minimumSize: const Size(0, 46)),
+              child: const Text('使い方と、記録の置き場所を見る'),
+            ),
             if (authService.errorMessage case final message?) ...[
               const SizedBox(height: 16),
               Text(
