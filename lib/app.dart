@@ -25,6 +25,7 @@ import 'services/persistence_service.dart';
 import 'services/place_search_service.dart';
 import 'utils/distance_calculator.dart';
 import 'utils/floor_parser.dart';
+import 'utils/local_id.dart';
 import 'utils/score_calculator.dart';
 import 'widgets/google_sign_in_web_button_stub.dart'
     if (dart.library.js_interop) 'widgets/google_sign_in_web_button_web.dart';
@@ -395,18 +396,6 @@ Place placeFromSnapshot(Map<String, dynamic> snapshot) {
   );
 }
 
-final _idRandom = math.Random();
-
-/// Builds a locally unique id.
-///
-/// A bare timestamp is not enough: on the web `DateTime` is backed by JS `Date`
-/// and only has millisecond resolution, so two saves in the same millisecond
-/// would collide and one record would silently overwrite the other.
-String _newLocalId() {
-  final random = _idRandom.nextInt(1 << 32).toRadixString(36);
-  return '${DateTime.now().microsecondsSinceEpoch}-$random';
-}
-
 /// Which point a dine-place search is measured from.
 enum SearchOriginKind { base, current }
 
@@ -630,7 +619,7 @@ class ReachTrailController extends ChangeNotifier {
     required String memo,
   }) async {
     final location = BaseLocation(
-      id: baseLocation?.id ?? _newLocalId(),
+      id: baseLocation?.id ?? newLocalId(),
       name: name,
       lat: lat,
       lng: lng,
@@ -968,7 +957,7 @@ class ReachTrailController extends ChangeNotifier {
     );
     final savedPlace = _upsertPlace(place);
     final record = DineChallengeRecord(
-      id: recordId ?? _newLocalId(),
+      id: recordId ?? newLocalId(),
       baseLocationId: currentBase.id,
       placeId: savedPlace.id,
       placeSnapshot: savedPlace.toJson(),
@@ -5159,12 +5148,12 @@ class _RecordSheetState extends State<RecordSheet> {
       _entranceFloorLabelController.text,
     );
     final place = Place(
-      id: widget.initialPlace?.id ?? 'manual-${_newLocalId()}',
+      id: widget.initialPlace?.id ?? 'manual-${newLocalId()}',
       provider: widget.initialPlace?.provider ?? 'manual',
       // A bare millisecond timestamp collides when two records are saved in the
       // same millisecond (web `DateTime` has no finer resolution).
       providerPlaceId:
-          widget.initialPlace?.providerPlaceId ?? 'manual-${_newLocalId()}',
+          widget.initialPlace?.providerPlaceId ?? 'manual-${newLocalId()}',
       name: _nameController.text.trim(),
       lat: lat,
       lng: lng,
