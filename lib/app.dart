@@ -511,6 +511,13 @@ class ReachTrailController extends ChangeNotifier {
       baseLocation = await _persistence.loadBaseLocation();
       places = await _persistence.loadPlaces();
       records = await _persistence.loadRecords();
+      if (outdatedScoreCount > 0) {
+        try {
+          await recalculateScores();
+        } catch (_) {
+          // The list already shows the new scores; the next start saves them.
+        }
+      }
     } catch (_) {
       // Without this the app would hang forever on the startup spinner with no
       // way for the user to retry.
@@ -1106,7 +1113,13 @@ class ReachTrailController extends ChangeNotifier {
       entryFloorNumber: place.entranceFloorNumber,
       destinationFloorNumber: place.floorNumber,
     );
-    final routeDistance = record.routeDistanceMeters == 0
+    // The record sheet fills the distance in with the straight line, rounded to
+    // the metre. Such a value moves with the base; one the user typed stays.
+    final isEstimate =
+        record.routeDistanceMeters == 0 ||
+        (record.routeDistanceMeters - record.straightLineDistanceMeters).abs() <
+            1;
+    final routeDistance = isEstimate
         ? straightLineDistance
         : record.routeDistanceMeters;
     final score = calculateDifficultyScore(
@@ -2053,7 +2066,10 @@ class _BaseLocationTabState extends State<_BaseLocationTab> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('記録を再計算しますか？'),
-        content: Text('この基準地点に紐づく $affected 件の記録の距離とスコアを再計算します。よろしいですか？'),
+        content: Text(
+          'この基準地点に紐づく $affected 件の記録の距離とスコアを再計算します。'
+          '最短距離を自分で入れた記録は、その距離のまま計算します。よろしいですか？',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -2600,6 +2616,10 @@ class _RegisterTabState extends State<_RegisterTab> {
                 onSubmitted: (_) => _runSearch(),
               ),
               SegmentedButton<SearchOriginKind>(
+                // Full width, so the segments are not sized from their text:
+                // on the web Flutter keeps the width measured before the
+                // Japanese font arrived, which cut the labels off.
+                expandedInsets: EdgeInsets.zero,
                 segments: [
                   ButtonSegment(
                     value: SearchOriginKind.base,
@@ -3451,8 +3471,9 @@ class _CandidateRadar extends StatelessWidget {
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
-                  '半径 5 km',
+                  '半径 $walkingSearchRadiusKm km',
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: const Color(0xFF4C6F65),
                   ),
@@ -3561,11 +3582,15 @@ class _CandidateRadar extends StatelessWidget {
   }
 }
 
+/// How far out the search radius is drawn. The rings and the places share it, so
+/// the outer ring is the radius the label names; the rest leaves room for icons.
+const double _radarEdge = 0.92;
+
 class _RadarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2;
+    final radius = size.width / 2 * _radarEdge;
     final ringPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
@@ -3819,7 +3844,7 @@ Offset _radarPoint({
     0.08,
     1.0,
   );
-  final visualRadius = radius * normalizedDistance * 0.92;
+  final visualRadius = radius * normalizedDistance * _radarEdge;
   final radians = (bearingDegrees - 90) * math.pi / 180;
 
   return Offset(
@@ -4040,6 +4065,8 @@ class YahooCreditFor extends StatelessWidget {
 class _OpenStreetMapAttribution extends StatelessWidget {
   const _OpenStreetMapAttribution();
 
+  static final Uri _url = Uri.parse('https://www.openstreetmap.org/copyright');
+
   @override
   Widget build(BuildContext context) {
     // Hand-rolled rather than `SimpleAttributionWidget`: that one hardcodes a
@@ -4049,11 +4076,19 @@ class _OpenStreetMapAttribution extends StatelessWidget {
     return SafeArea(
       child: Align(
         alignment: Alignment.bottomLeft,
-        child: ColoredBox(
+        child: Material(
           color: Theme.of(context).colorScheme.surface,
-          child: const Padding(
-            padding: EdgeInsets.all(3),
-            child: Text('© OpenStreetMap contributors'),
+          child: InkWell(
+            onTap: () => unawaited(
+              launchUrl(_url, mode: LaunchMode.externalApplication),
+            ),
+            child: const Padding(
+              padding: EdgeInsets.all(3),
+              child: Text(
+                '© OpenStreetMap contributors',
+                style: TextStyle(decoration: TextDecoration.underline),
+              ),
+            ),
           ),
         ),
       ),

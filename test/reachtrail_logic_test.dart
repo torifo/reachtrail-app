@@ -71,6 +71,19 @@ void main() {
     );
   });
 
+  test('there is no floor between the first floor and the basement', () {
+    int floors(int entry, int destination) => calculateVerticalFloorTravel(
+      startFloorNumber: null,
+      entryFloorNumber: entry,
+      destinationFloorNumber: destination,
+    );
+
+    expect(floors(1, -1), 1);
+    expect(floors(-2, 3), 4);
+    expect(floors(-1, -3), 2);
+    expect(floors(1, 3), 2);
+  });
+
   test('record copyWith can update score fields', () {
     final record = DineChallengeRecord(
       id: '1',
@@ -125,7 +138,7 @@ void main() {
       name: 'Sample Cafe',
       lat: 35.0,
       lng: 139.0,
-      address: '東京都新宿区1-1-1',
+      address: '見本県見本市1-1-1',
     );
     final rich = Place(
       id: '2',
@@ -134,7 +147,7 @@ void main() {
       name: 'Sample Cafe',
       lat: 35.0002,
       lng: 139.0002,
-      address: '東京都新宿区1-1-1',
+      address: '見本県見本市1-1-1',
       buildingName: 'Sample Building',
       floorLabel: '8F',
       floorNumber: 8,
@@ -156,7 +169,7 @@ void main() {
       name: 'Sample Cafe',
       lat: 35.0,
       lng: 139.0,
-      address: '東京都新宿区1-1-1 Sample Building',
+      address: '見本県見本市1-1-1 Sample Building',
       buildingName: 'Sample Building',
       category: 'Cafe',
     );
@@ -167,7 +180,7 @@ void main() {
       name: 'Sample Cafe',
       lat: 35.00005,
       lng: 139.00005,
-      address: '東京都新宿区1-1-1 Sample Building 8F',
+      address: '見本県見本市1-1-1 Sample Building 8F',
       buildingName: 'Sample Building',
       floorLabel: '8F',
       floorNumber: 8,
@@ -194,7 +207,7 @@ void main() {
       name: 'Near Shop',
       lat: 35.6897,
       lng: 139.6917,
-      address: '東京都新宿区近場1-1-1',
+      address: '見本県見本市近場1-1-1',
     );
     final farRich = Place(
       id: 'far',
@@ -203,7 +216,7 @@ void main() {
       name: 'Far Rich Shop',
       lat: 35.7000,
       lng: 139.7000,
-      address: '東京都新宿区遠方1-1-1',
+      address: '見本県見本市遠方1-1-1',
       buildingName: 'Tower',
       floorLabel: '20F',
       floorNumber: 20,
@@ -234,7 +247,7 @@ void main() {
       name: 'Same Spot A',
       lat: 35.6899,
       lng: 139.6919,
-      address: '東京都新宿区同距離1-1-1',
+      address: '見本県見本市同距離1-1-1',
     );
     final rich = Place(
       id: 'rich',
@@ -243,7 +256,7 @@ void main() {
       name: 'Same Spot B',
       lat: 35.68991,
       lng: 139.69191,
-      address: '東京都新宿区同距離1-1-2',
+      address: '見本県見本市同距離1-1-2',
       buildingName: 'Highrise',
       floorLabel: '12F',
       floorNumber: 12,
@@ -266,29 +279,29 @@ void main() {
         id: '1',
         provider: 'yahoo',
         providerPlaceId: 'a',
-        name: 'タリーズコーヒー 新宿オークタワー店',
-        lat: 35.6937,
-        lng: 139.6907,
-        address: '東京都新宿区西新宿6-8-1',
-        buildingName: '住友不動産新宿オークタワー',
+        name: 'サンプルコーヒー 中央ビル店',
+        lat: 35.0001,
+        lng: 135.0001,
+        address: '見本県見本市中央1-2-3',
+        buildingName: 'サンプル中央ビル',
       ),
       Place(
         id: '2',
         provider: 'yahoo',
         providerPlaceId: 'b',
-        name: '割烹 田一',
-        lat: 35.6938,
-        lng: 139.6907,
-        address: '東京都新宿区西新宿6-8-1',
-        buildingName: '住友不動産新宿オークタワー',
+        name: 'サンプル割烹',
+        lat: 35.0002,
+        lng: 135.0001,
+        address: '見本県見本市中央1-2-3',
+        buildingName: 'サンプル中央ビル',
       ),
     ];
 
     final collapsed = collapseBaseLocationCandidates(places);
 
     expect(collapsed, hasLength(1));
-    expect(collapsed.first.name, '住友不動産新宿オークタワー');
-    expect(collapsed.first.buildingName, '住友不動産新宿オークタワー');
+    expect(collapsed.first.name, 'サンプル中央ビル');
+    expect(collapsed.first.buildingName, 'サンプル中央ビル');
     expect(collapsed.first.category, 'BaseLocation');
   });
 
@@ -312,13 +325,13 @@ void main() {
 {
   "Feature": [
     {
-      "Name": "マロリーポークステーキ 新宿店",
+      "Name": "サンプルステーキ 駅前店",
       "Geometry": {"Coordinates": "139.7000,35.6900"},
       "Property": {
-        "Address": "東京都新宿区西新宿1-1-1",
+        "Address": "見本県見本市中央1-1-1",
         "Genre": [{"Name": "ステーキ"}]
       },
-      "Gid": "mallory-shinjuku"
+      "Gid": "sample-steak"
     }
   ]
 }
@@ -335,7 +348,7 @@ void main() {
         'dummy',
         proxyBaseUrl: 'https://example.com/yahoo/localSearch',
         client: client,
-      ).search(query: 'マロリーポークステーキ', baseLocation: base, nearbyOnly: true);
+      ).search(query: 'サンプルステーキ', baseLocation: base, nearbyOnly: true);
 
       expect(requests, hasLength(2));
       expect(requests.first.bodyFields['dist'], isNotNull);
@@ -345,7 +358,7 @@ void main() {
       expect(requests.first.url.hasQuery, isFalse);
       expect(requests.first.bodyFields['lat'], '35.6895');
       expect(results, hasLength(1));
-      expect(results.first.name, 'マロリーポークステーキ 新宿店');
+      expect(results.first.name, 'サンプルステーキ 駅前店');
     },
   );
 

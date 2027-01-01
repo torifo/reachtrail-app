@@ -5,28 +5,15 @@ final _basementPattern = RegExp(
 );
 
 String _normalizeFloorText(String input) {
-  const pairs = <String, String>{
-    '０': '0',
-    '１': '1',
-    '２': '2',
-    '３': '3',
-    '４': '4',
-    '５': '5',
-    '６': '6',
-    '７': '7',
-    '８': '8',
-    '９': '9',
-    '－': '-',
-    'ー': '-',
-    '−': '-',
-    '　': ' ',
-  };
-
-  var value = input.trim();
-  pairs.forEach((from, to) {
-    value = value.replaceAll(from, to);
-  });
-  return value;
+  return input
+      .trim()
+      // Full-width ASCII, such as 「Ｂ１Ｆ」, sits 0xFEE0 above the plain one.
+      .replaceAllMapped(
+        RegExp('[！-～]'),
+        (match) => String.fromCharCode(match[0]!.codeUnitAt(0) - 0xFEE0),
+      )
+      .replaceAll(RegExp('[ー−]'), '-')
+      .replaceAll('　', ' ');
 }
 
 int? parseFloorNumber(String input) {

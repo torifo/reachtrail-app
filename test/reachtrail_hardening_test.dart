@@ -406,6 +406,89 @@ void main() {
     });
   });
 
+  group('moving the base location', () {
+    Future<ReachTrailController> loaded(DineChallengeRecord record) async {
+      final persistence = PersistenceService();
+      await persistence.saveBaseLocation(_base());
+      await persistence.saveRecords([record]);
+      final controller = ReachTrailController(
+        persistence: persistence,
+        configService: _StubConfigService(),
+      );
+      await controller.load();
+      return controller;
+    }
+
+    Future<void> moveNorth(ReachTrailController controller) =>
+        controller.saveBaseLocation(
+          name: 'Office',
+          lat: _base().lat + 0.01,
+          lng: _base().lng,
+          floorLabel: '10F',
+          floorNumber: 10,
+          entryFloorLabel: '1F',
+          entryFloorNumber: 1,
+          hasElevator: true,
+          elevatorRideCount: 1,
+          memo: '',
+        );
+
+    test('a distance filled in from the map follows the new point', () async {
+      // The sheet stores the estimate rounded to the metre.
+      final controller = await loaded(
+        _record().copyWith(
+          straightLineDistanceMeters: 120.4,
+          routeDistanceMeters: 120,
+        ),
+      );
+      await moveNorth(controller);
+
+      final moved = controller.records.single;
+      expect(moved.straightLineDistanceMeters, greaterThan(900));
+      expect(moved.routeDistanceMeters, moved.straightLineDistanceMeters);
+    });
+
+    test('a distance the user typed is kept', () async {
+      final controller = await loaded(_record());
+      await moveNorth(controller);
+
+      final moved = controller.records.single;
+      expect(moved.straightLineDistanceMeters, greaterThan(900));
+      expect(moved.routeDistanceMeters, 150);
+    });
+  });
+
+  test('scores from an older formula are brought up to date on load', () async {
+    final persistence = PersistenceService();
+    await persistence.saveBaseLocation(_base());
+    final old = _record();
+    await persistence.saveRecords([
+      old.copyWith(
+        placeSnapshot: {
+          ...old.placeSnapshot,
+          // Saved while full-width labels were misread as the first floor.
+          'floorLabel': 'Ｂ1F',
+          'floorNumber': 1,
+          'entranceFloorLabel': '1F',
+          'entranceFloorNumber': 1,
+        },
+        scoreVersion: 2,
+      ),
+    ]);
+
+    final controller = ReachTrailController(
+      persistence: persistence,
+      configService: _StubConfigService(),
+    );
+    await controller.load();
+
+    expect(controller.outdatedScoreCount, 0);
+    expect(controller.records.single.placeVerticalFloors, 1);
+    final stored = (await persistence.loadRecords()).single;
+    expect(stored.scoreVersion, currentScoreVersion);
+    expect(stored.placeVerticalFloors, 1);
+  });
+
   group('number formatting', () {
     test('groups thousands and keeps small numbers untouched', () {
       expect(formatCount(0), '0');
@@ -487,7 +570,7 @@ void main() {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: RecordCardHeader(
-                  placeName: 'とても長い名前のカレーとスパイスのお店 新宿西口店',
+                  placeName: 'とても長い名前のカレーとスパイスのお店 駅前西口店',
                   visitedAt: DateTime(2026, 3, 4, 12, 30),
                   onEdit: () async {},
                   onDelete: () async {},

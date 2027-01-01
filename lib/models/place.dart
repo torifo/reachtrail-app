@@ -1,3 +1,5 @@
+import '../utils/floor_parser.dart';
+
 class Place {
   const Place({
     required this.id,
@@ -132,9 +134,15 @@ class Place {
       address: _asString(json['address']),
       buildingName: _asString(json['buildingName']),
       floorLabel: _asString(json['floorLabel']),
-      floorNumber: _asInt(json['floorNumber']),
+      // The label is what was typed or returned, so it wins over a number an
+      // older build may have misread from it.
+      floorNumber:
+          parseFloorNumber(_asString(json['floorLabel'])) ??
+          _asInt(json['floorNumber']),
       entranceFloorLabel: _asString(json['entranceFloorLabel']),
-      entranceFloorNumber: _asInt(json['entranceFloorNumber']),
+      entranceFloorNumber:
+          parseFloorNumber(_asString(json['entranceFloorLabel'])) ??
+          _asInt(json['entranceFloorNumber']),
       hasElevator: _asBool(json['hasElevator'], true),
       elevatorRideCount: _asInt(json['elevatorRideCount']),
       category: _asString(json['category']),

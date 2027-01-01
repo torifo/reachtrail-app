@@ -8,5 +8,9 @@ void main() {
     expect(parseFloorNumber('B1'), -1);
     expect(parseFloorNumber('地下2階'), -2);
     expect(parseFloorNumber('地下２階'), -2);
+    expect(parseFloorNumber('Ｂ1F'), -1);
+    expect(parseFloorNumber('Ｂ１'), -1);
+    expect(parseFloorNumber('６Ｆ'), 6);
+    expect(parseFloorNumber('－１'), -1);
   });
 }

@@ -1,6 +1,11 @@
 import '../models/dine_challenge_record.dart';
 
-const int currentScoreVersion = 2;
+const int currentScoreVersion = 3;
+
+/// Japanese floors run …B2, B1, 1F, 2F…: there is no floor 0, so a basement
+/// moves up by one before floors are subtracted.
+int _floorIndex(int floorNumber) =>
+    floorNumber < 0 ? floorNumber + 1 : floorNumber;
 
 int calculateVerticalFloorTravel({
   required int? startFloorNumber,
@@ -10,10 +15,11 @@ int calculateVerticalFloorTravel({
   final normalizedEntry =
       entryFloorNumber ?? startFloorNumber ?? destinationFloorNumber;
   return (startFloorNumber != null && normalizedEntry != null
-          ? (startFloorNumber - normalizedEntry).abs()
+          ? (_floorIndex(startFloorNumber) - _floorIndex(normalizedEntry)).abs()
           : 0) +
       (destinationFloorNumber != null && normalizedEntry != null
-          ? (destinationFloorNumber - normalizedEntry).abs()
+          ? (_floorIndex(destinationFloorNumber) - _floorIndex(normalizedEntry))
+                .abs()
           : 0);
 }
 

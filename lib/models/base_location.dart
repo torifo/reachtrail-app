@@ -1,3 +1,5 @@
+import '../utils/floor_parser.dart';
+
 class BaseLocation {
   const BaseLocation({
     required this.id,
@@ -97,9 +99,15 @@ class BaseLocation {
       lat: lat,
       lng: lng,
       floorLabel: _asString(json['floorLabel']),
-      floorNumber: _asInt(json['floorNumber']),
+      // The label is what was typed or returned, so it wins over a number an
+      // older build may have misread from it.
+      floorNumber:
+          parseFloorNumber(_asString(json['floorLabel'])) ??
+          _asInt(json['floorNumber']),
       entryFloorLabel: _asString(json['entryFloorLabel']),
-      entryFloorNumber: _asInt(json['entryFloorNumber']),
+      entryFloorNumber:
+          parseFloorNumber(_asString(json['entryFloorLabel'])) ??
+          _asInt(json['entryFloorNumber']),
       hasElevator: _asBool(json['hasElevator'], true),
       elevatorRideCount: _asInt(json['elevatorRideCount']),
       memo: _asString(json['memo']),
